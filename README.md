@@ -24,13 +24,15 @@ The objective is to identify customers at risk of churning to support informed r
 - Perform exploratory data analysis (EDA).
 - Identify factors associated with churn.
 - Preprocess categorical and numerical features.
-- Train and evaluate classification algorithms.
-- Reduce overfitting through hyperparameter adjustments.
+- Train and evaluate Logistic Regression, Decision Tree, SVC, KNN, Naive Bayes, and Random Forest.
+- Compare classification models and select the best-performing approach.
 - Evaluate performance using classification metrics.
 - Develop an interactive Streamlit application.
 - Predict customer churn probabilities.
 
 ## Dataset Description
+
+The dataset was downloaded from [Github](https://github.com/IBM-Labs/telco-customer-churn-on-icp4d/blob/master/data/Telco-Customer-Churn.csv).
 
 The dataset contains **7,043 customer records and 21 original columns**, including the target variable.
 
@@ -104,69 +106,64 @@ Areas of analysis include:
 - Internet service types
 - Customer demographics and service subscriptions
 
-### 3. Model Training
+### 3. Model Training and Comparison
 
-Random Forest was used for customer churn classification.
+The project began with **Logistic Regression** as the baseline classifier. Additional algorithms were then trained and compared:
 
-```python
-from sklearn.ensemble import RandomForestClassifier
+1. Logistic Regression
+2. Decision Tree Classifier
+3. Support Vector Classifier (SVC)
+4. K-Nearest Neighbors (KNN)
+5. Naive Bayes
+6. Random Forest Classifier
 
-model = RandomForestClassifier(
-    n_estimators=200,
-    random_state=42
-)
-```
+After comparing the models, **Logistic Regression was selected as the best-performing model** in this project. Its exact evaluation scores should be added from the final experiment results rather than inferred from another classifier.
 
-#### Initial Model Performance
+### Model Comparison
 
-| Metric | Score |
-|---|---:|
-| Training Accuracy | 99.11% |
-| Testing Accuracy | 78.07% |
+| Model | Outcome |
+|---|---|
+| **Logistic Regression** | **Best-performing model; selected for deployment** |
+| Decision Tree | Evaluated |
+| SVC | Evaluated |
+| KNN | Evaluated |
+| Naive Bayes | Evaluated |
+| Random Forest | Evaluated |
 
-The initial model showed significant overfitting.
-
-## Hyperparameter Optimization
-
-Tree complexity was reduced using the following settings:
-
-```python
-model = RandomForestClassifier(
-    n_estimators=200,
-    max_depth=8,
-    min_samples_split=10,
-    min_samples_leaf=5,
-    max_features="sqrt",
-    random_state=42
-)
-```
-
-### Updated Model Performance
-
-| Metric | Before Optimization | After Optimization |
-|---|---:|---:|
-| Training Accuracy | 99.11% | 82.41% |
-| Testing Accuracy | 78.07% | **80.41%** |
-| Train-Test Gap | 21.04 percentage points | **2.00 percentage points** |
-
-### Key Observations
-
-- Testing accuracy increased by approximately **2.34 percentage points**.
-- The train-test gap decreased substantially.
-- Limiting tree complexity helped reduce overfitting.
-- The updated model generalized better on the held-out test set.
+> Add the actual accuracy, precision, recall, F1-score and ROC-AUC values from the notebook when available. The previously reported Random Forest accuracy figures do not describe the selected Logistic Regression model.
 
 ## Model Evaluation
 
-Useful evaluation metrics include accuracy, precision, recall, F1-score, confusion matrix, and ROC-AUC. Recall and F1-score for the churn class are particularly important because high overall accuracy can hide missed churners.
+Classification models should be compared on the same held-out test split or using consistent cross-validation. Useful metrics include:
+
+- Accuracy
+- Precision
+- Recall, especially for customers who churn
+- F1-score
+- Confusion matrix
+- ROC-AUC
+
+Accuracy alone can be misleading when the classes are imbalanced. The chosen model should be assessed for its ability to identify customers who actually leave.
+
+Example evaluation code for the final model:
 
 ```python
-from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
 
-y_pred = model.predict(X_test)
+y_pred = model.predict(X_test_scaled)
 print(classification_report(y_test, y_pred))
 print(confusion_matrix(y_test, y_pred))
+
+if hasattr(model, "predict_proba"):
+    y_prob = model.predict_proba(X_test_scaled)[:, 1]
+    print("ROC-AUC:", roc_auc_score(y_test, y_prob))
 ```
+
+> `X_test_scaled` assumes the final Logistic Regression model was fitted on scaled training features. If the model was trained through a preprocessing pipeline, pass raw `X_test` to that pipeline instead. The Streamlit app must use the **same fitted preprocessing** as training.
+
+## Final Model Selection
+
+**Logistic Regression** was chosen after evaluating all six algorithms. The final trained model and its fitted preprocessing components should be saved for consistent Streamlit inference. Do not substitute Random Forest artifacts when deploying the selected Logistic Regression model.
 
 ## Streamlit Web Application
 
@@ -178,7 +175,7 @@ The interactive Streamlit application allows users to enter customer information
 - Choose contract and payment methods.
 - Enter monthly and total charges.
 - Automatically preprocess input features.
-- Predict churn and display estimated probability.
+- Predict churn with the selected Logistic Regression model and display estimated probability.
 
 ### User Inputs
 
@@ -214,24 +211,24 @@ The interactive Streamlit application allows users to enter customer information
 Retail_Customer_Churn_Prediction/
 │
 ├── app.py
-├── churn_model.pkl
+├── churn_model.pkl  # selected Logistic Regression model
 ├── feature_columns.pkl
-├── scaler.pkl
+├── scaler.pkl  # fitted scaler, if used
 ├── requirements.txt
 ├── README.md
 │
 └── notebooks/
-    └── retail_customer_churn_prediction.ipynb
+    └── churn_prediction.ipynb
 ```
 
-> `scaler.pkl` is needed only if the deployed model was trained with scaled features.
+> Save the selected Logistic Regression model as `churn_model.pkl`. Include `scaler.pkl` only if scaling was fitted separately, and reuse that exact scaler during inference.
 
 ## Installation and Usage
 
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/atulgv/Retail_Customer_Churn_Prediction.git
+git clone https://github.com/atulgv/Retail_Customer_churn_prediction.git
 ```
 
 > Replace this URL if your actual repository name differs.
@@ -239,7 +236,7 @@ git clone https://github.com/atulgv/Retail_Customer_Churn_Prediction.git
 ### 2. Navigate to the Project Directory
 
 ```bash
-cd Retail_Customer_Churn_Prediction
+cd Retail_Customer_churn_prediction
 ```
 
 ### 3. Install Dependencies
@@ -268,7 +265,7 @@ Predictions are decision-support information, not certainty about future behavio
 
 ## Future Improvements
 
-- Compare additional classification algorithms.
+- Explore additional classification algorithms and ensemble approaches.
 - Implement cross-validation and hyperparameter search.
 - Add SHAP explanations.
 - Enable batch prediction through CSV uploads.
